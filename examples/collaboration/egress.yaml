@@ -1,0 +1,60 @@
+apiVersion: saac.morkhet.com/v1
+kind: Composition
+metadata:
+  name: egress-smoke
+resources:
+  total: {cpus: 8, memoryMiB: 8192}
+  defaults:
+    cpus: 2
+    memoryMiB: 2048
+  gateway:
+    cpus: 1
+    memoryMiB: 256
+registry:
+  source: ./registry
+shares:
+  project:
+    source: ./project
+  artifacts:
+    shared: true
+network:
+  policy: deny-by-default
+  allowlists:
+    public-docs:
+      source: ./network/public-docs.yaml
+liveShares:
+  database:
+    agent: developer
+    path: modules/database
+    readers: [reviewer]
+agents:
+  developer:
+    network:
+      allowlists: [public-docs]
+      allowPlainHttp: true
+    runtime: smoke
+    role: collaborator
+    policy: offline
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow
+      - share: artifacts
+        target: /shared
+        mode: rw
+  reviewer:
+    runtime: smoke
+    role: collaborator
+    policy: offline
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow
+      - share: artifacts
+        target: /shared
+        mode: rw
+      - share: database
+        subpath: schema
+        target: /live/database

@@ -1,0 +1,47 @@
+apiVersion: saac.morkhet.com/v1
+kind: Composition
+metadata:
+  name: codex-device-smoke
+resources:
+  total: {cpus: 8, memoryMiB: 8192}
+  defaults:
+    cpus: 2
+    memoryMiB: 2048
+  gateway:
+    cpus: 1
+    memoryMiB: 256
+registry:
+  source: ./registry
+network:
+  policy: deny-by-default
+  allowlists:
+    openai:
+      - host: auth.openai.com
+        port: 443
+      - host: chatgpt.com
+        port: 443
+shares:
+  project:
+    source: ./project
+  artifacts:
+    shared: true
+    persistent: false
+agents:
+  developer:
+    runtime: codex
+    auth:
+      allowAgentAccess: true
+      method: chatgpt-device
+    network:
+      allowlists: [openai]
+    role: developer
+    policy: codex-smoke
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow
+        persistent: false
+      - share: artifacts
+        target: /shared
+        mode: rw

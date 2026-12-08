@@ -1,0 +1,43 @@
+apiVersion: saac.morkhet.com/v1
+kind: Composition
+metadata:
+  name: collaboration-smoke
+resources:
+  total: {cpus: 8, memoryMiB: 8192}
+  defaults:
+    cpus: 2
+    memoryMiB: 2048
+registry:
+  source: ./registry
+shares:
+  project:
+    source: ./project
+  artifacts:
+    shared: true
+agents:
+  developer:
+    runtime: smoke
+    role: collaborator
+    policy: offline
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow
+      - share: artifacts
+        target: /shared
+        mode: rw
+  reviewer:
+    resources:
+      memoryMiB: 1024
+    runtime: smoke
+    role: collaborator
+    policy: offline
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow
+      - share: artifacts
+        target: /shared
+        mode: rw

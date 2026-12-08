@@ -1,0 +1,9 @@
+apiVersion: saac.morkhet.com/v1
+kind: Role
+metadata:
+  name: tool-developer
+permissions:
+  workspace: rw
+  shared: rw
+toolsets: [json-tools]
+skills: [review-fixture]

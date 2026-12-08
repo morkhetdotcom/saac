@@ -1,0 +1,13 @@
+*
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/**
+!images/
+!images/egress/
+!images/egress/Containerfile
+!images/codex/
+!images/codex/start.sh
+!images/inspection/
+!images/inspection/Containerfile
+!images/inspection/artifacts.py

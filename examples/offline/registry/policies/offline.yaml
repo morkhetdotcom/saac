@@ -1,0 +1,6 @@
+apiVersion: saac.morkhet.com/v1
+kind: Policy
+metadata:
+  name: offline
+permissions:
+  workspace: rw

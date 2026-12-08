@@ -1,0 +1,44 @@
+apiVersion: saac.morkhet.com/v1
+kind: Composition
+metadata:
+  name: role-tools-smoke
+resources:
+  total: {cpus: 8, memoryMiB: 8192}
+  defaults:
+    cpus: 2
+    memoryMiB: 2048
+registry:
+  source: ./registry
+shares:
+  project:
+    source: ./project
+  artifacts:
+    shared: true
+    persistent: false
+agents:
+  developer:
+    runtime: smoke
+    role: tool-developer
+    policy: offline-tools
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow
+        persistent: false
+      - share: artifacts
+        target: /shared
+        mode: rw
+  reviewer:
+    runtime: smoke
+    role: collaborator
+    policy: offline
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow
+        persistent: false
+      - share: artifacts
+        target: /shared
+        mode: rw

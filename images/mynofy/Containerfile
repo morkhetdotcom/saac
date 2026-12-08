@@ -1,0 +1,24 @@
+ARG BUILDER_IMAGE=docker.io/library/rust:1-bookworm
+ARG RUNTIME_IMAGE=docker.io/library/debian:bookworm-slim
+FROM ${BUILDER_IMAGE} AS build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends cmake git \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /source
+RUN git init \
+    && git remote add origin https://github.com/morkhetdotcom/mynofy.git \
+    && git fetch --depth=1 origin 3d1ccd8f1f15a363c977d3abd16f939f9590c16d \
+    && git checkout --detach FETCH_HEAD
+RUN cargo build --locked --release -p mynofy-cli \
+    && git rev-parse HEAD > /mynofy-source-revision
+
+FROM ${RUNTIME_IMAGE}
+ARG BUILDER_IMAGE
+ARG RUNTIME_IMAGE
+LABEL com.morkhet.saac.builder-image-ref="${BUILDER_IMAGE}" \
+      com.morkhet.saac.runtime-image-ref="${RUNTIME_IMAGE}"
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends iproute2 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /source/target/release/mynofy /usr/local/bin/mynofy
+COPY --from=build /mynofy-source-revision /usr/local/share/saac/mynofy-source-revision

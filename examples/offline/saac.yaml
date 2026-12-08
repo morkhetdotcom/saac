@@ -1,0 +1,24 @@
+apiVersion: saac.morkhet.com/v1
+kind: Composition
+metadata:
+  name: local-smoke
+resources:
+  total: {cpus: 8, memoryMiB: 8192}
+  defaults:
+    cpus: 2
+    memoryMiB: 2048
+registry:
+  source: ./registry
+shares:
+  project:
+    source: ./project
+agents:
+  reviewer:
+    runtime: smoke
+    role: reviewer
+    policy: offline
+    instructions: ./AGENTS.md
+    mounts:
+      - share: project
+        target: /workspace
+        mode: cow

@@ -1,0 +1,5 @@
+apiVersion: saac.morkhet.com/v1
+kind: Toolset
+metadata:
+  name: json-tools
+packages: [jq]

@@ -1,0 +1,10 @@
+apiVersion: saac.morkhet.com/v1
+kind: Policy
+metadata:
+  name: offline-tools
+permissions:
+  workspace: rw
+  shared: rw
+tools:
+  packages: [jq]
+skills: [review-fixture]

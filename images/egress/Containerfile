@@ -1,0 +1,96 @@
+ARG BUILDER_IMAGE=docker.io/library/rust:1-bookworm
+ARG RUNTIME_IMAGE=docker.io/library/debian:bookworm-slim
+FROM ${BUILDER_IMAGE} AS build
+WORKDIR /source
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo build --locked --release --bin saac-egress
+
+FROM build AS gateway-benchmark
+RUN cargo test --locked --bin saac-egress --no-run
+CMD ["cargo", "test", "--locked", "--offline", "--bin", "saac-egress", "benchmark_dns_pressure_and_short_http", "--", "--ignored", "--nocapture"]
+
+FROM ${RUNTIME_IMAGE} AS egress
+ARG BUILDER_IMAGE
+ARG RUNTIME_IMAGE
+LABEL com.morkhet.saac.builder-image-ref="${BUILDER_IMAGE}" \
+      com.morkhet.saac.runtime-image-ref="${RUNTIME_IMAGE}"
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl iproute2 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /source/target/release/saac-egress /usr/local/bin/saac-egress
+
+
+FROM build AS capture-build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends cmake git libpcap-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN git init /tcpdump \
+    && git -C /tcpdump fetch --depth=1 https://github.com/the-tcpdump-group/tcpdump.git 4a789712f187e3ac7b2c0044c3a3f8c71b83646e \
+    && git -C /tcpdump checkout --detach FETCH_HEAD \
+    && cmake -S /tcpdump -B /tcpdump/build -DCMAKE_BUILD_TYPE=Release -DWITH_USER= -DWITH_CAP_NG=OFF -DWITH_CRYPTO=OFF \
+    && cmake --build /tcpdump/build --target tcpdump --parallel 2 \
+    && { git -C /tcpdump rev-parse HEAD; \
+         grep -E '^(CMAKE_BUILD_TYPE|WITH_USER|WITH_CAP_NG|WITH_CRYPTO):[^=]+=' /tcpdump/build/CMakeCache.txt | LC_ALL=C sort; } \
+         > /tcpdump/build/saac-tcpdump-build.txt
+
+FROM egress AS capture
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpcap0.8 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=capture-build /tcpdump/build/tcpdump /usr/local/bin/tcpdump
+COPY --from=capture-build /tcpdump/build/saac-tcpdump-build.txt /usr/local/share/saac/tcpdump-build.txt
+
+FROM egress AS codex
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ripgrep ncurses-term \
+    && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) arch=x86_64; digest=63e3b00065ed7f62166d0522e17f663cb866a31d80d03e63365482ed34a1d991 ;; \
+      arm64) arch=aarch64; digest=faf17b8071927f33346a805dc8cb45de4e08c0d75cf0e5e68cecddca28b8861e ;; \
+      *) exit 1 ;; \
+    esac; \
+    asset="codex-package-${arch}-unknown-linux-musl"; \
+    curl --fail --silent --show-error --location "https://github.com/openai/codex/releases/download/rust-v0.172.0/${asset}.tar.gz" --output /tmp/codex.tar.gz; \
+    printf '%s  /tmp/codex.tar.gz\n' "$digest" | sha256sum -c -; \
+    mkdir /opt/codex; \
+    tar -xzf /tmp/codex.tar.gz -C /opt/codex; \
+    test -x /opt/codex/bin/codex; \
+    test -x /opt/codex/bin/codex-code-mode-host; \
+    test -x /opt/codex/bin/codex-exec-server; \
+    ln -s /opt/codex/bin/codex /usr/local/bin/codex; \
+    rm /tmp/codex.tar.gz; \
+    codex --version
+COPY images/codex/start.sh /usr/local/bin/saac-start-codex
+
+FROM ${BUILDER_IMAGE} AS mynofy-build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends cmake git \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /source
+RUN git init \
+    && git remote add origin https://github.com/morkhetdotcom/mynofy.git \
+    && git fetch --depth=1 origin 3d1ccd8f1f15a363c977d3abd16f939f9590c16d \
+    && git checkout --detach FETCH_HEAD
+RUN cargo build --locked --release -p mynofy-cli \
+    && git rev-parse HEAD > /mynofy-source-revision
+
+
+FROM codex AS codex-team
+COPY --from=mynofy-build /source/target/release/mynofy /usr/local/bin/mynofy
+COPY --from=mynofy-build /mynofy-source-revision /usr/local/share/saac/mynofy-source-revision
+
+FROM egress AS git-agent
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+FROM git-agent AS git-agent-mynofy
+COPY --from=mynofy-build /source/target/release/mynofy /usr/local/bin/mynofy
+COPY --from=mynofy-build /mynofy-source-revision /usr/local/share/saac/mynofy-source-revision
+
+FROM egress AS egress-mynofy
+COPY --from=mynofy-build /source/target/release/mynofy /usr/local/bin/mynofy
+COPY --from=mynofy-build /mynofy-source-revision /usr/local/share/saac/mynofy-source-revision
+
+FROM egress AS runtime

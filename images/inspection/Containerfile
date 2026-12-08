@@ -1,0 +1,18 @@
+ARG BUILDER_IMAGE=docker.io/library/rust:1-bookworm
+ARG RUNTIME_IMAGE=docker.io/library/debian:bookworm-slim
+FROM ${BUILDER_IMAGE} AS build
+WORKDIR /source
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo build --locked --release --bin saac
+
+FROM ${RUNTIME_IMAGE}
+ARG BUILDER_IMAGE
+ARG RUNTIME_IMAGE
+LABEL com.morkhet.saac.builder-image-ref="${BUILDER_IMAGE}" \
+      com.morkhet.saac.runtime-image-ref="${RUNTIME_IMAGE}"
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git python3 \
+    && rm -rf /var/lib/apt/lists/*
+COPY images/inspection/artifacts.py /usr/local/lib/saac/artifacts.py
+COPY --from=build /source/target/release/saac /usr/local/bin/saac

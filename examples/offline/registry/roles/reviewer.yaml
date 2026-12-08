@@ -1,0 +1,6 @@
+apiVersion: saac.morkhet.com/v1
+kind: Role
+metadata:
+  name: reviewer
+permissions:
+  workspace: rw

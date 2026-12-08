@@ -1,0 +1,9 @@
+apiVersion: saac.morkhet.com/v1
+kind: NetworkAllowlist
+metadata:
+  name: public-docs
+targets:
+  - host: example.com
+    port: 80
+  - host: example.com
+    port: 443
